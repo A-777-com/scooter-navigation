@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+  <title>Катим в школу</title>
+  
+  <!-- PWA Meta Tags -->
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Катим в школу">
+  <meta name="mobile-web-app-capable" content="yes">
+  
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.json">
+  
+  <!-- iOS Icons -->
+  <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-192.png">
+  
+  <!-- Preconnect -->
+  <link rel="preconnect" href="https://unpkg.com">
+
+  <!-- Yandex Maps API -->
+  <script src="https://api-maps.yandex.ru/2.1/?apikey=afad2ec0-eaf9-4865-a021-bc4629236b6b&lang=ru_RU" type="text/javascript"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    :root {
+      --primary-color: #4F46E5;
+      --secondary-color: #6366F1;
+      --accent-color: #EC4899;
+      --text-color: #1F2937;
+      --bg-color: #F9FAFB;
+      --safe-area-top: env(safe-area-inset-top);
+      --safe-area-bottom: env(safe-area-inset-bottom);
+      --safe-area-left: env(safe-area-inset-left);
+      --safe-area-right: env(safe-area-inset-right);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--bg-color);
+      overflow-x: hidden;
+      padding-top: var(--safe-area-top);
+      padding-bottom: var(--safe-area-bottom);
+      touch-action: pan-y;
+    }
+
+    /* Loading screen */
+    #loading-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      color: white;
+    }
+
+    #loading-screen.hidden {
+      display: none;
+    }
+
+    .loading-spinner {
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top: 4px solid white;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Header */
+    .mobile-header {
+      position: fixed;
+      top: var(--safe-area-top);
+      left: 0;
+      right: 0;
+      height: 56px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .mobile-header h1 {
+      font-size: 18px;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    .menu-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .menu-btn:active {
+      background: rgba(255,255,255,0.3);
+    }
+
+    /* Map container */
+    #map-container {
+      position: fixed;
+      top: calc(56px + var(--safe-area-top));
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Bottom sheet */
+    .bottom-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      border-radius: 20px 20px 0 0;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      transform: translateY(calc(100% - 80px));
+      transition: transform 0.3s ease-out;
+      z-index: 900;
+      max-height: 85vh;
+      padding-bottom: var(--safe-area-bottom);
+    }
+
+    .bottom-sheet.expanded {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      background: #D1D5DB;
+      border-radius: 2px;
+      margin: 12px auto;
+    }
+
+    .sheet-content {
+      padding: 0 16px 16px;
+      overflow-y: auto;
+      max-height: calc(85vh - 80px);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Navigation Panel */
+    .nav-panel {
+      position: fixed;
+      bottom: calc(80px + var(--safe-area-bottom));
+      left: 16px;
+      right: 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 16px;
+      padding: 16px;
+      color: white;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+      display: none;
+      z-index: 850;
+    }
+
+    .nav-panel.active {
+      display: block;
+      animation: slideUp 0.3s ease-out;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(100px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .speed-display {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .speed-number {
+      font-size: 48px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .speed-label {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: manipulation;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: white;
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #E5E7EB;
+      color: #374151;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    /* Floating Action Button */
+    .fab {
+      position: fixed;
+      bottom: calc(100px + var(--safe-area-bottom));
+      right: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      font-size: 24px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 800;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .fab:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert Toast */
+    .toast {
+      position: fixed;
+      top: calc(70px + var(--safe-area-top));
+      left: 16px;
+      right: 16px;
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 2000;
+      animation: slideDown 0.3s ease-out;
+    }
+
+    .toast.show {
+      display: flex;
+      gap: 12px;
+    }
+
+    @keyframes slideDown {
+      from {
+        transform: translateY(-100px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    /* Context Menu Mobile */
+    .context-menu {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      border-radius: 20px 20px 0 0;
+      padding: 20px 16px;
+      padding-bottom: calc(20px + var(--safe-area-bottom));
+      transform: translateY(100%);
+      transition: transform 0.3s ease-out;
+      z-index: 1500;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+    }
+
+    .context-menu.show {
+      transform: translateY(0);
+    }
+
+    .context-menu-item {
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: #F9FAFB;
+      border: none;
+      width: 100%;
+      text-align: left;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .context-menu-item:active {
+      background: #E5E7EB;
+    }
+
+    .context-menu-section {
+      margin-top: 20px;
+    }
+
+    .context-menu-title {
+      font-size: 12px;
+      color: #6B7280;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 8px;
+      padding-left: 16px;
+    }
+
+    /* Waypoint List */
+    .waypoint-card {
+      background: white;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .waypoint-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .waypoint-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .waypoint-label {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .waypoint-coords {
+      font-size: 12px;
+      color: #6B7280;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .waypoint-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #F3F4F6;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:active {
+      background: #E5E7EB;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, #F3F4F6 0%, #E5E7EB 100%);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: #4F46E5;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #6B7280;
+    }
+
+    /* Progress Bar */
+    .progress-bar {
+      height: 8px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #10B981;
+      transition: width 0.3s ease;
+    }
+
+    /* Recommendations */
+    .recommendation {
+      background: white;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-left: 4px solid;
+      display: flex;
+      gap: 12px;
+    }
+
+    .recommendation.warning {
+      border-color: #F59E0B;
+      background: #FFFBEB;
+    }
+
+    .recommendation.danger {
+      border-color: #EF4444;
+      background: #FEF2F2;
+    }
+
+    .recommendation.info {
+      border-color: #3B82F6;
+      background: #EFF6FF;
+    }
+
+    .recommendation.success {
+      border-color: #10B981;
+      background: #F0FDF4;
+    }
+
+    .recommendation-icon {
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .recommendation-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .recommendation-title {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .recommendation-message {
+      font-size: 13px;
+      color: #4B5563;
+      margin-bottom: 4px;
+    }
+
+    .recommendation-action {
+      font-size: 12px;
+      color: #6B7280;
+    }
+
+    /* Settings */
+    .settings-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #E5E7EB;
+    }
+
+    .settings-label {
+      font-size: 14px;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      background: #D1D5DB;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .toggle.active {
+      background: #10B981;
+    }
+
+    .toggle::after {
+      content: '';
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background: white;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .toggle.active::after {
+      transform: translateX(20px);
+    }
+
+    /* Range Slider */
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #E5E7EB;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #4F46E5;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #4F46E5;
+      cursor: pointer;
+      border: none;
+    }
+
+    /* Legend Grid */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .legend-marker {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      flex-shrink: 0;
+    }
+
+    /* Install prompt */
+    .install-prompt {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      padding: 16px;
+      padding-bottom: calc(16px + var(--safe-area-bottom));
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      display: none;
+      z-index: 1000;
+    }
+
+    .install-prompt.show {
+      display: block;
+      animation: slideUp 0.3s ease-out;
+    }
+
+    /* Offline indicator */
+    .offline-indicator {
+      position: fixed;
+      top: calc(56px + var(--safe-area-top));
+      left: 0;
+      right: 0;
+      background: #F59E0B;
+      color: white;
+      padding: 8px;
+      text-align: center;
+      font-size: 14px;
+      display: none;
+      z-index: 999;
+    }
+
+    .offline-indicator.show {
+      display: block;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 2px;
+    }
+
+    /* Landscape mode */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .mobile-header {
+        height: 48px;
+      }
+
+      .bottom-sheet {
+        transform: translateY(calc(100% - 60px));
+      }
+
+      .fab {
+        bottom: calc(80px + var(--safe-area-bottom));
+      }
+    }
+
+    /* Tablet adjustments */
+    @media (min-width: 768px) {
+      .bottom-sheet {
+        max-width: 500px;
+        left: auto;
+        right: 0;
+        border-radius: 20px 0 0 20px;
+      }
+
+      .nav-panel {
+        max-width: 400px;
+        left: auto;
+        right: 16px;
+      }
+
+      .context-menu {
+        max-width: 400px;
+        left: 50%;
+        transform: translateX(-50%) translateY(100%);
+        border-radius: 20px;
+      }
+
+      .context-menu.show {
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loading-spinner"></div>
+    <h2 style="font-size: 24px; margin: 0;">🛴 Катим в школу</h2>
+    <p style="opacity: 0.9; margin: 8px 0 0 0;">Загрузка карты...</p>
+  </div>
+
+  <!-- Offline Indicator -->
+  <div id="offline-indicator" class="offline-indicator">
+    📡 Нет подключения к интернету
+  </div>
+
+  <!-- Header -->
+  <div class="mobile-header">
+    <button class="menu-btn" id="menuBtn">☰</button>
+    <h1>🛴 Катим в школу</h1>
+    <button class="menu-btn" id="settingsBtn">⚙️</button>
+  </div>
+
+  <!-- Map Container -->
+  <div id="map-container">
+    <div id="map"></div>
+  </div>
+
+  <!-- FAB for adding waypoint -->
+  <button class="fab" id="addWaypointFab" title="Добавить точку">📍</button>
+
+  <!-- Navigation Panel -->
+  <div class="nav-panel" id="navPanel">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="width: 8px; height: 8px; background: #10B981; border-radius: 50%; animation: pulse 2s infinite;"></div>
+        <span style="font-weight: 600;">Навигация</span>
+      </div>
+      <button onclick="stopNavigation()" style="background: rgba(255,255,255,0.2); border: none; color: white; width: 32px; height: 32px; border-radius: 50%; font-size: 20px;">×</button>
+    </div>
+
+    <div class="speed-display">
+      <div class="speed-number" id="navSpeed">0</div>
+      <div class="speed-label">км/ч</div>
+    </div>
+
+    <div id="nextMarkerInfo" style="background: rgba(255,255,255,0.2); border-radius: 12px; padding: 12px; margin-bottom: 12px; display: none;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div style="font-size: 32px;" id="nextMarkerIcon">🚦</div>
+        <div style="flex: 1;">
+          <div style="font-weight: 600; margin-bottom: 4px;" id="nextMarkerType">Светофор впереди</div>
+          <div style="font-size: 14px; opacity: 0.9;" id="nextMarkerDistance">Через 150 м</div>
+        </div>
+      </div>
+      <div style="font-size: 13px; margin-top: 8px; font-weight: 500;" id="nextMarkerAction">Снизьте скорость</div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; font-size: 14px;">
+      <span>До финиша:</span>
+      <span style="font-weight: 600;" id="navDistanceRemaining">0 км</span>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="navProgress" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet -->
+  <div class="bottom-sheet" id="bottomSheet">
+    <div class="sheet-handle" id="sheetHandle"></div>
+    
+    <div class="sheet-content">
+      <!-- Tabs -->
+      <div style="display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+        <button class="tab-btn active" data-tab="waypoints">📍 Точки</button>
+        <button class="tab-btn" data-tab="stats">📊 Статистика</button>
+        <button class="tab-btn" data-tab="recommendations">💡 Советы</button>
+      </div>
+
+      <!-- Waypoints Tab -->
+      <div class="tab-content active" id="waypoints-tab">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h3 style="margin: 0; font-size: 18px;">Точки маршрута</h3>
+          <span style="font-size: 14px; color: #6B7280;" id="waypointCount">0 точек</span>
+        </div>
+
+        <div id="waypointsList">
+          <div style="text-align: center; padding: 40px 20px; color: #9CA3AF;">
+            <div style="font-size: 48px; margin-bottom: 16px;">📍</div>
+            <p>Нажмите на карту для добавления точек маршрута</p>
+          </div>
+        </div>
+
+        <div style="display: grid; gap: 8px; margin-top: 16px;">
+          <button class="btn btn-primary" id="buildRouteBtn">🚀 Построить маршрут</button>
+          <button class="btn btn-success" id="startNavBtn" style="display: none;">🧭 Начать навигацию</button>
+          <button class="btn btn-danger" id="stopNavBtn" style="display: none;">⏹️ Остановить навигацию</button>
+          <button class="btn btn-secondary" id="clearAllBtn">🗑️ Очистить всё</button>
+        </div>
+      </div>
+
+      <!-- Stats Tab -->
+      <div class="tab-content" id="stats-tab" style="display: none;">
+        <h3 style="margin: 0 0 16px 0; font-size: 18px;">Статистика поездки</h3>
+        
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="currentSpeed">0</div>
+            <div class="stat-label">км/ч</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="distanceTraveled">0</div>
+            <div class="stat-label">пройдено км</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="distanceRemaining">0</div>
+            <div class="stat-label">осталось км</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="tripDuration">0:00</div>
+            <div class="stat-label">время в пути</div>
+          </div>
+        </div>
+
+        <div id="routeInfo" style="background: #F3F4F6; border-radius: 12px; padding: 16px; margin-top: 16px; display: none;">
+          <h4 style="margin: 0 0 12px 0; font-size: 16px;">Детали маршрута</h4>
+          <div id="routeDetails"></div>
+        </div>
+      </div>
+
+      <!-- Recommendations Tab -->
+      <div class="tab-content" id="recommendations-tab" style="display: none;">
+        <h3 style="margin: 0 0 16px 0; font-size: 18px;">💡 Рекомендации</h3>
+        <div id="recommendationsList">
+          <div style="text-align: center; padding: 40px 20px; color: #9CA3AF;">
+            <div style="font-size: 48px; margin-bottom: 16px;">💡</div>
+            <p>Постройте маршрут, чтобы увидеть рекомендации</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Context Menu -->
+  <div class="context-menu" id="contextMenu">
+    <div style="text-align: center; margin-bottom: 16px;">
+      <div class="sheet-handle"></div>
+      <h3 style="margin: 8px 0 0 0; font-size: 18px;">Добавить метку</h3>
+    </div>
+
+    <button class="context-menu-item" data-action="add-waypoint">
+      <span style="font-size: 24px;">📍</span>
+      <span>Точка маршрута</span>
+    </button>
+
+    <div class="context-menu-title">Покрытие</div>
+    <button class="context-menu-item" data-type="good_surface">
+      <span style="font-size: 24px;">✅</span>
+      <span>Хорошее покрытие</span>
+    </button>
+    <button class="context-menu-item" data-type="bad_surface">
+      <span style="font-size: 24px;">⚠️</span>
+      <span>Плохое покрытие</span>
+    </button>
+    <button class="context-menu-item" data-type="special_path">
+      <span style="font-size: 24px;">🚲</span>
+      <span>Велодорожка</span>
+    </button>
+
+    <div class="context-menu-title">Препятствия</div>
+    <button class="context-menu-item" data-type="stairs">
+      <span style="font-size: 24px;">🪜</span>
+      <span>Лестница</span>
+    </button>
+    <button class="context-menu-item" data-type="high_curb">
+      <span style="font-size: 24px;">🧱</span>
+      <span>Высокий бордюр</span>
+    </button>
+    <button class="context-menu-item" data-type="traffic_light">
+      <span style="font-size: 24px;">🚦</span>
+      <span>Светофор</span>
+    </button>
+    <button class="context-menu-item" data-type="busy_traffic">
+      <span style="font-size: 24px;">🚗</span>
+      <span>Оживленное движение</span>
+    </button>
+
+    <div class="context-menu-title">Парковки</div>
+    <button class="context-menu-item" data-type="parking_secure">
+      <span style="font-size: 24px;">🔒</span>
+      <span>Парковка охраняемая</span>
+    </button>
+    <button class="context-menu-item" data-type="parking_unsecure">
+      <span style="font-size: 24px;">🅿️</span>
+      <span>Парковка открытая</span>
+    </button>
+
+    <button class="btn btn-secondary" onclick="closeContextMenu()" style="margin-top: 16px;">Отмена</button>
+  </div>
+
+  <!-- Settings Sheet -->
+  <div class="context-menu" id="settingsSheet">
+    <div style="text-align: center; margin-bottom: 16px;">
+      <div class="sheet-handle"></div>
+      <h3 style="margin: 8px 0 0 0; font-size: 18px;">⚙️ Настройки</h3>
+    </div>
+
+    <div class="settings-item">
+      <div class="settings-label">🔊 Голосовые подсказки</div>
+      <div class="toggle active" id="voiceToggle"></div>
+    </div>
+
+    <div class="settings-item">
+      <div class="settings-label">📍 Следовать за позицией</div>
+      <div class="toggle active" id="autoCenterToggle"></div>
+    </div>
+
+    <div class="settings-item">
+      <div class="settings-label">📏 Пройденный путь</div>
+      <div class="toggle active" id="trailToggle"></div>
+    </div>
+
+    <div class="settings-item" style="border: none; flex-direction: column; align-items: stretch; padding-top: 16px;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+        <span style="font-size: 14px;">🔔 Радиус оповещения</span>
+        <span style="font-weight: 600;" id="alertRadiusValue">100 м</span>
+      </div>
+      <input type="range" id="alertRadius" min="20" max="200" value="100" step="10">
+    </div>
+
+    <div class="context-menu-title" style="margin-top: 20px;">Легенда меток</div>
+    <div class="legend-grid">
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #10B981;"></div>
+        <span>Хорошее</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #EF4444;"></div>
+        <span>Плохое</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #F59E0B;"></div>
+        <span>Светофор</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #3B82F6;"></div>
+        <span>Велодорожка</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #7C3AED;"></div>
+        <span>Лестница</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #DC2626;"></div>
+        <span>Бордюр</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #EA580C;"></div>
+        <span>Траффик</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-marker" style="background: #059669;"></div>
+        <span>Парк. охр.</span>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="closeSettings()" style="margin-top: 20px;">Закрыть</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">
+    <div style="font-size: 28px;" id="toastIcon">✅</div>
+    <div style="flex: 1;">
+      <div style="font-weight: 600; margin-bottom: 4px;" id="toastTitle">Уведомление</div>
+      <div style="font-size: 14px; color: #6B7280;" id="toastMessage">Сообщение</div>
+    </div>
+    <button onclick="closeToast()" style="background: none; border: none; font-size: 24px; color: #9CA3AF; padding: 0; width: 32px; height: 32px;">×</button>
+  </div>
+
+  <!-- Install Prompt -->
+  <div class="install-prompt" id="installPrompt">
+    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+      <div style="font-size: 48px;">🛴</div>
+      <div style="flex: 1;">
+        <h3 style="margin: 0 0 4px 0; font-size: 16px;">Установить приложение</h3>
+        <p style="margin: 0; font-size: 14px; color: #6B7280;">Добавьте на главный экран для быстрого доступа</p>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <button class="btn btn-secondary" onclick="dismissInstall()">Позже</button>
+      <button class="btn btn-primary" id="installBtn">Установить</button>
+    </div>
+  </div>
+
+  <script>
+    // Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('SW registered'))
+          .catch(err => console.log('SW registration failed'));
+      });
+    }
+
+    // Global Variables
+    let myMap = null;
+    let multiRoute = null;
+    let waypoints = [];
+    let waypointPlacemarks = [];
+    let surfaceMarkers = [];
+    let currentPositionMarker = null;
+    let trailPolyline = null;
+    let isNavigating = false;
+    let watchId = null;
+    let currentPosition = null;
+    let trailCoordinates = [];
+    let lastPosition = null;
+    let distanceTraveled = 0;
+    let totalDistance = 0;
+    let navigationStartTime = null;
+    let notifiedMarkers = new Set();
+    let routeRecommendations = [];
+    let manualRoutePolyline = null;
+    let deferredPrompt = null;
+    let currentContextCoords = null;
+
+    // Settings
+    let settings = {
+      voiceEnabled: true,
+      autoCenter: true,
+      showTrail: true,
+      alertRadius: 100
+    };
+
+    const markerTypeColors = {
+      'good_surface': '#10B981',
+      'bad_surface': '#EF4444',
+      'traffic_light': '#F59E0B',
+      'special_path': '#3B82F6',
+      'stairs': '#7C3AED',
+      'high_curb': '#DC2626',
+      'busy_traffic': '#EA580C',
+      'parking_secure': '#059669',
+      'parking_unsecure': '#84CC16'
+    };
+
+    const markerTypeIcons = {
+      'good_surface': '✅',
+      'bad_surface': '⚠️',
+      'traffic_light': '🚦',
+      'special_path': '🚲',
+      'stairs': '🪜',
+      'high_curb': '🧱',
+      'busy_traffic': '🚗',
+      'parking_secure': '🔒',
+      'parking_unsecure': '🅿️'
+    };
+
+    const recommendationRules = {
+      'traffic_light': {
+        message: 'Светофор впереди',
+        action: 'Остановитесь перед светофором',
+        voice: 'Внимание! Светофор впереди.',
+        type: 'warning',
+        priority: 8
+      },
+      'stairs': {
+        message: 'Лестница на пути',
+        action: 'Спешьтесь и несите самокат',
+        voice: 'Опасно! Лестница впереди. Спешьтесь.',
+        type: 'danger',
+        priority: 10
+      },
+      'high_curb': {
+        message: 'Высокий бордюр',
+        action: 'Снизьте скорость до 5 км/ч',
+        voice: 'Внимание! Высокий бордюр. Снизьте скорость.',
+        type: 'warning',
+        priority: 7
+      },
+      'busy_traffic': {
+        message: 'Оживленное движение',
+        action: 'Ограничьте скорость до 10 км/ч',
+        voice: 'Внимание! Оживленное движение.',
+        type: 'danger',
+        priority: 9
+      },
+      'bad_surface': {
+        message: 'Плохое покрытие',
+        action: 'Снизьте скорость до 8 км/ч',
+        voice: 'Плохое покрытие дороги.',
+        type: 'warning',
+        priority: 6
+      },
+      'good_surface': {
+        message: 'Отличное покрытие',
+        action: 'Комфортная скорость',
+        voice: 'Отличное покрытие.',
+        type: 'success',
+        priority: 2
+      },
+      'special_path': {
+        message: 'Велодорожка',
+        action: 'Безопасный участок',
+        voice: 'Велодорожка.',
+        type: 'success',
+        priority: 1
+      },
+      'parking_secure': {
+        message: 'Охраняемая парковка',
+        action: 'Можно оставить самокат',
+        voice: 'Охраняемая парковка.',
+        type: 'info',
+        priority: 3
+      },
+      'parking_unsecure': {
+        message: 'Открытая парковка',
+        action: 'Используйте замок',
+        voice: 'Открытая парковка.',
+        type: 'info',
+        priority: 4
+      }
+    };
+
+    // Initialize Map
+    ymaps.ready(initMap);
+
+    function initMap() {
+      myMap = new ymaps.Map("map", {
+        center: [55.751244, 37.617494],
+        zoom: 12,
+        controls: ['zoomControl', 'geolocationControl']
+      });
+
+      // Map events
+      myMap.events.add('click', handleMapClick);
+      myMap.events.add('contextmenu', handleMapContextMenu);
+
+      // Load saved data
+      loadSettings();
+      loadWaypoints();
+      loadMarkers();
+
+      // Hide loading screen
+      document.getElementById('loading-screen').classList.add('hidden');
+
+      console.log('Map initialized');
+    }
+
+    // Map Handlers
+    function handleMapClick(e) {
+      const coords = e.get('coords');
+      addWaypoint(coords);
+      vibrate(10);
+    }
+
+    function handleMapContextMenu(e) {
+      const coords = e.get('coords');
+      currentContextCoords = coords;
+      showContextMenu();
+      vibrate(20);
+    }
+
+    // Waypoint Management
+    function addWaypoint(coords) {
+      waypoints.push(coords);
+      updateWaypointMarkers();
+      updateWaypointsList();
+      saveWaypoints();
+      
+      showToast('✅', 'Точка добавлена', `Всего точек: ${waypoints.length}`);
+    }
+
+    function removeWaypoint(index) {
+      waypoints.splice(index, 1);
+      updateWaypointMarkers();
+      updateWaypointsList();
+      saveWaypoints();
+      clearRoute();
+      vibrate(15);
+    }
+
+    function updateWaypointMarkers() {
+      waypointPlacemarks.forEach(p => myMap.geoObjects.remove(p));
+      waypointPlacemarks = [];
+
+      waypoints.forEach((coords, index) => {
+        const total = waypoints.length;
+        const color = index === 0 ? '#10B981' : index === total - 1 ? '#EF4444' : '#3B82F6';
+        const label = index === 0 ? 'A' : index === total - 1 ? 'B' : (index + 1).toString();
+
+        const placemark = new ymaps.Placemark(coords, {
+          iconCaption: label
+        }, {
+          preset: 'islands#blueCircleDotIconWithCaption',
+          iconColor: color
+        });
+
+        myMap.geoObjects.add(placemark);
+        waypointPlacemarks.push(placemark);
+      });
+
+      document.getElementById('waypointCount').textContent = 
+        `${waypoints.length} ${waypoints.length === 1 ? 'точка' : waypoints.length < 5 ? 'точки' : 'точек'}`;
+    }
+
+    function updateWaypointsList() {
+      const list = document.getElementById('waypointsList');
+      
+      if (waypoints.length === 0) {
+        list.innerHTML = `
+          <div style="text-align: center; padding: 40px 20px; color: #9CA3AF;">
+            <div style="font-size: 48px; margin-bottom: 16px;">📍</div>
+            <p>Нажмите на карту для добавления точек</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = waypoints.map((coords, index) => {
+        const total = waypoints.length;
+        const color = index === 0 ? '#10B981' : index === total - 1 ? '#EF4444' : '#3B82F6';
+        const label = index === 0 ? 'A' : index === total - 1 ? 'B' : (index + 1);
+        const type = index === 0 ? 'Старт' : index === total - 1 ? 'Финиш' : 'Промежуточная';
+
+        return `
+          <div class="waypoint-card">
+            <div class="waypoint-badge" style="background: ${color};">${label}</div>
+            <div class="waypoint-info">
+              <div class="waypoint-label">Точка ${index + 1} <span style="color: #9CA3AF; font-weight: normal; font-size: 12px;">(${type})</span></div>
+              <div class="waypoint-coords">${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}</div>
+            </div>
+            <div class="waypoint-actions">
+              <button class="icon-btn" onclick="focusWaypoint(${index})">👁️</button>
+              <button class="icon-btn" onclick="removeWaypoint(${index})">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function focusWaypoint(index) {
+      if (waypoints[index]) {
+        myMap.setCenter(waypoints[index], 15, { duration: 300 });
+        vibrate(10);
+      }
+    }
+
+    // Route Building
+    function buildRoute() {
+      if (waypoints.length < 2) {
+        showToast('⚠️', 'Ошибка', 'Добавьте минимум 2 точки');
+        return;
+      }
+
+      clearRoute();
+      
+      const btn = document.getElementById('buildRouteBtn');
+      btn.innerHTML = '<div class="loading-spinner" style="width: 20px; height: 20px; margin-right: 8px;"></div>Построение...';
+      btn.disabled = true;
+
+      setTimeout(() => {
+        buildManualRoute();
+        btn.innerHTML = '🚀 Построить маршрут';
+        btn.disabled = false;
+      }, 500);
+    }
+
+    function buildManualRoute() {
+      manualRoutePolyline = new ymaps.Polyline(waypoints, {}, {
+        strokeColor: '#10B981',
+        strokeWidth: 6,
+        opacity: 0.8
+      });
+
+      myMap.geoObjects.add(manualRoutePolyline);
+      myMap.setBounds(manualRoutePolyline.geometry.getBounds(), { checkZoomRange: true, zoomMargin: 50 });
+
+      totalDistance = 0;
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        totalDistance += ymaps.coordSystem.geo.getDistance(waypoints[i], waypoints[i + 1]);
+      }
+
+      const duration = (totalDistance / 1000) / 8 * 60;
+
+      generateRecommendations();
+      updateRouteInfo();
+
+      document.getElementById('startNavBtn').style.display = 'block';
+      
+      showToast('✅', 'Маршрут построен', `${(totalDistance / 1000).toFixed(1)} км`);
+      vibrate([20, 50, 20]);
+    }
+
+    function generateRecommendations() {
+      routeRecommendations = [];
+
+      surfaceMarkers.forEach(marker => {
+        const markerCoords = marker.coords;
+        
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          const dist1 = ymaps.coordSystem.geo.getDistance(markerCoords, waypoints[i]);
+          const dist2 = ymaps.coordSystem.geo.getDistance(markerCoords, waypoints[i + 1]);
+          
+          if (dist1 < 200 || dist2 < 200) {
+            const rule = recommendationRules[marker.type];
+            if (rule) {
+              let distance = 0;
+              for (let j = 0; j < i; j++) {
+                distance += ymaps.coordSystem.geo.getDistance(waypoints[j], waypoints[j + 1]);
+              }
+              distance += dist1;
+
+              routeRecommendations.push({
+                ...rule,
+                coords: markerCoords,
+                distance: distance,
+                id: marker.id,
+                icon: markerTypeIcons[marker.type]
+              });
+            }
+            break;
+          }
+        }
+      });
+
+      routeRecommendations.sort((a, b) => a.distance - b.distance);
+      displayRecommendations();
+    }
+
+    function displayRecommendations() {
+      const list = document.getElementById('recommendationsList');
+      
+      if (routeRecommendations.length === 0) {
+        list.innerHTML = `
+          <div style="text-align: center; padding: 40px 20px; color: #9CA3AF;">
+            <div style="font-size: 48px; margin-bottom: 16px;">✅</div>
+            <p>Препятствий не обнаружено</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = routeRecommendations.map(rec => `
+        <div class="recommendation ${rec.type}">
+          <div class="recommendation-icon">${rec.icon}</div>
+          <div class="recommendation-content">
+            <div class="recommendation-title">${rec.message}</div>
+            <div class="recommendation-message">Через ${(rec.distance / 1000).toFixed(2)} км</div>
+            <div class="recommendation-action">💡 ${rec.action}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateRouteInfo() {
+      const info = document.getElementById('routeInfo');
+      const details = document.getElementById('routeDetails');
+      
+      info.style.display = 'block';
+      details.innerHTML = `
+        <div style="margin-bottom: 8px;">📏 Расстояние: <strong>${(totalDistance / 1000).toFixed(1)} км</strong></div>
+        <div style="margin-bottom: 8px;">⏱️ Время: <strong>${Math.round((totalDistance / 1000) / 8 * 60)} мин</strong></div>
+        <div>📍 Точек: <strong>${waypoints.length}</strong></div>
+      `;
+    }
+
+    function clearRoute() {
+      if (manualRoutePolyline) {
+        myMap.geoObjects.remove(manualRoutePolyline);
+        manualRoutePolyline = null;
+      }
+      
+      if (multiRoute) {
+        myMap.geoObjects.remove(multiRoute);
+        multiRoute = null;
+      }
+
+      document.getElementById('startNavBtn').style.display = 'none';
+      document.getElementById('routeInfo').style.display = 'none';
+      routeRecommendations = [];
+      totalDistance = 0;
+    }
+
+    function clearAll() {
+      if (isNavigating) stopNavigation();
+      
+      clearRoute();
+      
+      if (trailPolyline) {
+        myMap.geoObjects.remove(trailPolyline);
+        trailPolyline = null;
+      }
+      
+      waypoints = [];
+      updateWaypointMarkers();
+      updateWaypointsList();
+      saveWaypoints();
+      
+      showToast('ℹ️', 'Очищено', 'Все точки удалены');
+      vibrate(15);
+    }
+
+    // Navigation
+    function startNavigation() {
+      if (!waypoints || waypoints.length < 2) {
+        showToast('⚠️', 'Ошибка', 'Сначала постройте маршрут');
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        showToast('⚠️', 'Ошибка', 'Геолокация не поддерживается');
+        return;
+      }
+
+      isNavigating = true;
+      navigationStartTime = Date.now();
+      distanceTraveled = 0;
+      trailCoordinates = [];
+      notifiedMarkers.clear();
+      lastPosition = null;
+
+      document.getElementById('navPanel').classList.add('active');
+      document.getElementById('startNavBtn').style.display = 'none';
+      document.getElementById('stopNavBtn').style.display = 'block';
+
+      watchId = navigator.geolocation.watchPosition(
+        updatePosition,
+        handleLocationError,
+        {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          maximumAge: 0
+        }
+      );
+
+      if (settings.voiceEnabled) speak('Навигация началась');
+      showToast('✅', 'Навигация', 'Следуйте по маршруту');
+      vibrate([30, 100, 30]);
+
+      // Wake Lock API
+      if ('wakeLock' in navigator) {
+        navigator.wakeLock.request('screen').catch(err => console.log(err));
+      }
+    }
+
+    function stopNavigation() {
+      if (watchId) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      isNavigating = false;
+      
+      document.getElementById('navPanel').classList.remove('active');
+      document.getElementById('startNavBtn').style.display = 'block';
+      document.getElementById('stopNavBtn').style.display = 'none';
+
+      if (currentPositionMarker) {
+        myMap.geoObjects.remove(currentPositionMarker);
+        currentPositionMarker = null;
+      }
+
+      if (settings.voiceEnabled) speak('Навигация остановлена');
+      showToast('ℹ️', 'Навигация', 'Навигация остановлена');
+      vibrate(20);
+    }
+
+    function updatePosition(position) {
+      const coords = [position.coords.latitude, position.coords.longitude];
+      currentPosition = coords;
+
+      // Update marker
+      if (currentPositionMarker) {
+        currentPositionMarker.geometry.setCoordinates(coords);
+      } else {
+        currentPositionMarker = new ymaps.Placemark(coords, {}, {
+          preset: 'islands#blueDotIcon'
+        });
+        myMap.geoObjects.add(currentPositionMarker);
+      }
+
+      // Auto center
+      if (settings.autoCenter) {
+        myMap.setCenter(coords, myMap.getZoom(), { duration: 300 });
+      }
+
+      // Trail
+      if (settings.showTrail) {
+        trailCoordinates.push(coords);
+        
+        if (trailPolyline) {
+          myMap.geoObjects.remove(trailPolyline);
+        }
+        
+        trailPolyline = new ymaps.Polyline(trailCoordinates, {}, {
+          strokeColor: '#EC4899',
+          strokeWidth: 4,
+          opacity: 0.6,
+          strokeStyle: 'dot'
+        });
+        myMap.geoObjects.add(trailPolyline);
+      }
+
+      // Calculate distance
+      if (lastPosition) {
+        distanceTraveled += ymaps.coordSystem.geo.getDistance(lastPosition, coords);
+      }
+      lastPosition = coords;
+
+      // Speed
+      const speed = position.coords.speed ? (position.coords.speed * 3.6).toFixed(0) : '0';
+      
+      // Remaining distance
+      const remaining = calculateRemainingDistance(coords);
+
+      // Update UI
+      updateNavigationUI(speed, remaining);
+
+      // Check markers
+      checkNearbyMarkers(coords);
+
+      // Check finish
+      const distanceToEnd = ymaps.coordSystem.geo.getDistance(coords, waypoints[waypoints.length - 1]);
+      if (distanceToEnd < 50) {
+        stopNavigation();
+        showToast('🎉', 'Поздравляем!', 'Вы достигли цели!');
+        if (settings.voiceEnabled) speak('Вы достигли пункта назначения');
+        vibrate([50, 100, 50, 100, 50]);
+      }
+    }
+
+    function handleLocationError(error) {
+      showToast('⚠️', 'Ошибка GPS', 'Не удалось определить местоположение');
+    }
+
+    function calculateRemainingDistance(currentCoords) {
+      let minDist = Infinity;
+      let closestIndex = 0;
+      
+      waypoints.forEach((wp, index) => {
+        const dist = ymaps.coordSystem.geo.getDistance(currentCoords, wp);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIndex = index;
+        }
+      });
+      
+      let remaining = 0;
+      for (let i = closestIndex; i < waypoints.length - 1; i++) {
+        remaining += ymaps.coordSystem.geo.getDistance(waypoints[i], waypoints[i + 1]);
+      }
+      
+      return remaining;
+    }
+
+    function updateNavigationUI(speed, remaining) {
+      document.getElementById('navSpeed').textContent = speed;
+      document.getElementById('navDistanceRemaining').textContent = (remaining / 1000).toFixed(1) + ' км';
+      document.getElementById('currentSpeed').textContent = speed;
+      document.getElementById('distanceTraveled').textContent = (distanceTraveled / 1000).toFixed(2);
+      document.getElementById('distanceRemaining').textContent = (remaining / 1000).toFixed(1);
+
+      if (navigationStartTime) {
+        const elapsed = Date.now() - navigationStartTime;
+        const minutes = Math.floor(elapsed / 60000);
+        const seconds = Math.floor((elapsed % 60000) / 1000);
+        document.getElementById('tripDuration').textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      }
+
+      if (totalDistance > 0) {
+        const progress = (distanceTraveled / totalDistance) * 100;
+        document.getElementById('navProgress').style.width = Math.min(progress, 100) + '%';
+      }
+    }
+
+    function checkNearbyMarkers(currentCoords) {
+      routeRecommendations.forEach(rec => {
+        if (rec.coords && !notifiedMarkers.has(rec.id)) {
+          const distance = ymaps.coordSystem.geo.getDistance(currentCoords, rec.coords);
+          
+          if (distance < settings.alertRadius) {
+            notifiedMarkers.add(rec.id);
+            
+            showToast(rec.icon, rec.message, rec.action);
+            if (settings.voiceEnabled) speak(rec.voice);
+            vibrate([30, 100, 30]);
+
+            const info = document.getElementById('nextMarkerInfo');
+            document.getElementById('nextMarkerIcon').textContent = rec.icon;
+            document.getElementById('nextMarkerType').textContent = rec.message;
+            document.getElementById('nextMarkerDistance').textContent = 'Сейчас!';
+            document.getElementById('nextMarkerAction').textContent = rec.action;
+            info.style.display = 'block';
+
+            setTimeout(() => {
+              info.style.display = 'none';
+            }, 10000);
+          } else if (distance < settings.alertRadius * 3) {
+            const info = document.getElementById('nextMarkerInfo');
+            document.getElementById('nextMarkerIcon').textContent = rec.icon;
+            document.getElementById('nextMarkerType').textContent = rec.message;
+            document.getElementById('nextMarkerDistance').textContent = `Через ${Math.round(distance)} м`;
+            document.getElementById('nextMarkerAction').textContent = rec.action;
+            info.style.display = 'block';
+          }
+        }
+      });
+    }
+
+    // Surface Markers
+    function addSurfaceMarker(coords, type) {
+      const id = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+      const color = markerTypeColors[type];
+
+      const placemark = new ymaps.Placemark(coords, {}, {
+        preset: 'islands#dotIcon',
+        iconColor: color
+      });
+
+      myMap.geoObjects.add(placemark);
+      
+      surfaceMarkers.push({
+        id: id,
+        coords: coords,
+        type: type,
+        placemark: placemark
+      });
+
+      saveMarkers();
+      showToast(markerTypeIcons[type], 'Метка добавлена', '');
+      vibrate(15);
+    }
+
+    // UI Functions
+    function showContextMenu() {
+      document.getElementById('contextMenu').classList.add('show');
+    }
+
+    function closeContextMenu() {
+      document.getElementById('contextMenu').classList.remove('show');
+    }
+
+    function showSettings() {
+      document.getElementById('settingsSheet').classList.add('show');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsSheet').classList.remove('show');
+    }
+
+    function showToast(icon, title, message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastMessage').textContent = message;
+      
+      toast.classList.add('show');
+      
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 4000);
+    }
+
+    function closeToast() {
+      document.getElementById('toast').classList.remove('show');
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+        
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab + '-tab').style.display = 'block';
+        vibrate(5);
+      });
+    });
+
+    // Bottom Sheet
+    const bottomSheet = document.getElementById('bottomSheet');
+    const sheetHandle = document.getElementById('sheetHandle');
+    let startY = 0;
+    let currentY = 0;
+
+    sheetHandle.addEventListener('touchstart', (e) => {
+      startY = e.touches[0].clientY;
+    });
+
+    sheetHandle.addEventListener('touchmove', (e) => {
+      currentY = e.touches[0].clientY;
+      const diff = currentY - startY;
+      
+      if (diff > 0 && bottomSheet.classList.contains('expanded')) {
+        e.preventDefault();
+      } else if (diff < 0 && !bottomSheet.classList.contains('expanded')) {
+        e.preventDefault();
+      }
+    });
+
+    sheetHandle.addEventListener('touchend', () => {
+      const diff = currentY - startY;
+      
+      if (Math.abs(diff) > 50) {
+        if (diff > 0) {
+          bottomSheet.classList.remove('expanded');
+        } else {
+          bottomSheet.classList.add('expanded');
+        }
+        vibrate(10);
+      }
+    });
+
+    sheetHandle.addEventListener('click', () => {
+      bottomSheet.classList.toggle('expanded');
+      vibrate(10);
+    });
+
+    // Settings
+    document.getElementById('voiceToggle').addEventListener('click', function() {
+      this.classList.toggle('active');
+      settings.voiceEnabled = this.classList.contains('active');
+      saveSettings();
+      vibrate(5);
+    });
+
+    document.getElementById('autoCenterToggle').addEventListener('click', function() {
+      this.classList.toggle('active');
+      settings.autoCenter = this.classList.contains('active');
+      saveSettings();
+      vibrate(5);
+    });
+
+    document.getElementById('trailToggle').addEventListener('click', function() {
+      this.classList.toggle('active');
+      settings.showTrail = this.classList.contains('active');
+      saveSettings();
+      vibrate(5);
+    });
+
+    document.getElementById('alertRadius').addEventListener('input', function(e) {
+      settings.alertRadius = parseInt(e.target.value);
+      document.getElementById('alertRadiusValue').textContent = e.target.value + ' м';
+      saveSettings();
+    });
+
+    // Buttons
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      bottomSheet.classList.toggle('expanded');
+      vibrate(10);
+    });
+
+    document.getElementById('settingsBtn').addEventListener('click', showSettings);
+    document.getElementById('addWaypointFab').addEventListener('click', () => {
+      showToast('ℹ️', 'Подсказка', 'Нажмите на карту для добавления точки');
+    });
+
+    document.getElementById('buildRouteBtn').addEventListener('click', buildRoute);
+    document.getElementById('startNavBtn').addEventListener('click', startNavigation);
+    document.getElementById('stopNavBtn').addEventListener('click', stopNavigation);
+    document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+
+    // Context Menu Items
+    document.querySelectorAll('.context-menu-item').forEach(item => {
+      item.addEventListener('click', function() {
+        const action = this.dataset.action;
+        const type = this.dataset.type;
+
+        if (currentContextCoords) {
+          if (action === 'add-waypoint') {
+            addWaypoint(currentContextCoords);
+          } else if (type) {
+            addSurfaceMarker(currentContextCoords, type);
+          }
+        }
+
+        closeContextMenu();
+        vibrate(10);
+      });
+    });
+
+    // Utility Functions
+    function vibrate(pattern) {
+      if ('vibrate' in navigator) {
+        navigator.vibrate(pattern);
+      }
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ru-RU';
+        utterance.rate = 1.0;
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    // Storage
+    function saveSettings() {
+      localStorage.setItem('settings', JSON.stringify(settings));
+    }
+
+    function loadSettings() {
+      const stored = localStorage.getItem('settings');
+      if (stored) {
+        settings = JSON.parse(stored);
+        
+        document.getElementById('voiceToggle').classList.toggle('active', settings.voiceEnabled);
+        document.getElementById('autoCenterToggle').classList.toggle('active', settings.autoCenter);
+        document.getElementById('trailToggle').classList.toggle('active', settings.showTrail);
+        document.getElementById('alertRadius').value = settings.alertRadius;
+        document.getElementById('alertRadiusValue').textContent = settings.alertRadius + ' м';
+      }
+    }
+
+    function saveWaypoints() {
+      const data = waypoints.map(wp => ({ lat: wp[0], lng: wp[1] }));
+      localStorage.setItem('waypoints', JSON.stringify(data));
+    }
+
+    function loadWaypoints() {
+      const stored = localStorage.getItem('waypoints');
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.forEach(wp => waypoints.push([wp.lat, wp.lng]));
+        updateWaypointMarkers();
+        updateWaypointsList();
+      }
+    }
+
+    function saveMarkers() {
+      const data = surfaceMarkers.map(m => ({
+        id: m.id,
+        coords: m.coords,
+        type: m.type
+      }));
+      localStorage.setItem('markers', JSON.stringify(data));
+    }
+
+    function loadMarkers() {
+      const stored = localStorage.getItem('markers');
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.forEach(m => addSurfaceMarker(m.coords, m.type));
+      }
+    }
+
+    // PWA Install
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      
+      document.getElementById('installPrompt').classList.add('show');
+    });
+
+    document.getElementById('installBtn')?.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installPrompt').classList.remove('show');
+      }
+    });
+
+    function dismissInstall() {
+      document.getElementById('installPrompt').classList.remove('show');
+    }
+
+    // Online/Offline
+    window.addEventListener('online', () => {
+      document.getElementById('offline-indicator').classList.remove('show');
+      showToast('✅', 'Онлайн', 'Подключение восстановлено');
+    });
+
+    window.addEventListener('offline', () => {
+      document.getElementById('offline-indicator').classList.add('show');
+      showToast('⚠️', 'Оффлайн', 'Нет подключения к интернету');
+    });
+
+    // Global functions
+    window.removeWaypoint = removeWaypoint;
+    window.focusWaypoint = focusWaypoint;
+    window.stopNavigation = stopNavigation;
+    window.closeToast = closeToast;
+    window.closeContextMenu = closeContextMenu;
+    window.closeSettings = closeSettings;
+    window.dismissInstall = dismissInstall;
+
+    // Add CSS for tab buttons
+    const style = document.createElement('style');
+    style.textContent = `
+      .tab-btn {
+        padding: 8px 16px;
+        border: none;
+        background: #F3F4F6;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #6B7280;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .tab-btn.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+    `;
+    document.head.appendChild(style);
+  </script>
+</body>
+</html>
